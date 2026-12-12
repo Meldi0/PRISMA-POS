@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/index.js": {
+      "includeFiles": "{schema.sql,ca.pem}"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

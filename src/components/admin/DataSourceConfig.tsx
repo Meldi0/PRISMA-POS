@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { apiService } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
+import { copyText } from '../../utils/browser';
 
 export const DataSourceConfig: React.FC = () => {
   const { success, error: toastError, info } = useToast();
@@ -183,9 +184,9 @@ export const DataSourceConfig: React.FC = () => {
 
     if (presetKey === 'online') {
       const p = presets.online || {
-        host: 'mysql-1810b125-nugrahaeldi123-5f2b.f.aivencloud.com',
-        port: 21970,
-        user: 'avnadmin',
+        host: 'prismapos-cloud-db.blob.vercel-storage.com',
+        port: 443,
+        user: 'vercel-blob',
         database: 'defaultdb',
         ssl: true
       };
@@ -332,8 +333,9 @@ export const DataSourceConfig: React.FC = () => {
     }
   };
 
-  const handleCopy = (text: string, keyId: string) => {
-    navigator.clipboard.writeText(text);
+  const handleCopy = async (text: string, keyId: string) => {
+    const ok = await copyText(text);
+    if (!ok) return;
     setCopiedKey(keyId);
     success(`Berhasil menyalin: ${keyId}`);
     setTimeout(() => setCopiedKey(null), 2500);
@@ -342,10 +344,11 @@ export const DataSourceConfig: React.FC = () => {
   const isLocalActive = dbData?.is_local || dbData?.mode === 'offline' || (dbData?.host && (dbData.host.includes('localhost') || dbData.host.includes('127.0.0.1')));
 
   const vercelEnvVars = [
-    { key: 'DB_HOST', val: dbData?.host || 'mysql-1810b125-nugrahaeldi123-5f2b.f.aivencloud.com' },
-    { key: 'DB_PORT', val: String(dbData?.port || 21970) },
-    { key: 'DB_USER', val: formUser || 'avnadmin' },
-    { key: 'DB_PASSWORD', val: 'YOUR_DATABASE_PASSWORD' },
+    { key: 'DB_ENGINE', val: 'sqlite' },
+    { key: 'DB_HOST', val: dbData?.host || 'prismapos-cloud-db.blob.vercel-storage.com' },
+    { key: 'DB_PORT', val: String(dbData?.port || 443) },
+    { key: 'DB_USER', val: formUser || 'vercel-blob' },
+    { key: 'DB_PASSWORD', val: 'MANAGED_BY_VERCEL_BLOB_TOKEN' },
     { key: 'DB_NAME', val: dbData?.database_name || 'defaultdb' },
     { key: 'DB_SSL', val: String(dbData?.ssl_active ?? true) },
     { key: 'JWT_SECRET', val: 'poso_secret_jwt_key_2026_super_secure' }
@@ -369,7 +372,7 @@ export const DataSourceConfig: React.FC = () => {
             : 'border-emerald-200 bg-emerald-50 text-emerald-700'
         }`}>
           <div className={`w-2.5 h-2.5 rounded-full ${isLocalActive ? 'bg-indigo-500 animate-pulse' : 'bg-emerald-500 animate-pulse'}`} />
-          <span>{isLocalActive ? 'Mode Offline: MySQL Lokal' : 'Mode Online: Aiven MySQL (Cloud)'}</span>
+          <span>{isLocalActive ? 'Mode Offline: Database Lokal' : `Mode Online: ${dbData?.database_engine || 'Cloud Storage'}`}</span>
         </div>
       </div>
 

@@ -11,6 +11,7 @@ import { useToast } from '../../context/ToastContext';
 import { Ticket, ThreadMessage, TicketPriority, TicketStatus, User, TicketReopenRequest } from '../../types';
 import { parseTicketDetails, extractAttachmentsAndCleanText } from '../../utils/ticketFormatter';
 import { CASCADING_DEPARTMENTS } from '../../config/services';
+import { copyText, generateUuid } from '../../utils/browser';
 
 export function TicketDetail() {
   const {id=''}=useParams(); const {isStaff,hasPermission}=useAuth(); const {success}=useToast();
@@ -19,14 +20,15 @@ export function TicketDetail() {
   const [message,setMessage]=useState('');const [internal,setInternal]=useState(false);const [nextStatus,setNextStatus]=useState('');const [note,setNote]=useState('');
   const [reason,setReason]=useState('');const [reviewNote,setReviewNote]=useState('');const [operators,setOperators]=useState<User[]>([]);const [operator,setOperator]=useState('');const [priority,setPriority]=useState('');  const [unit,setUnit]=useState('');
   const [copied,setCopied]=useState(false);
-  const copyTicketId=()=>{
+  const copyTicketId=async()=>{
     if(!ticket?.ticket_id)return;
-    navigator.clipboard.writeText(ticket.ticket_id);
+    const ok=await copyText(ticket.ticket_id);
+    if(!ok)return;
     setCopied(true);
     success('Nomor ID tiket lengkap disalin ke clipboard.');
     setTimeout(()=>setCopied(false),2000);
   };
-  const messageKey=useRef(crypto.randomUUID());
+  const messageKey=useRef(generateUuid());
   useEffect(()=>{
     let live=true;let running=false;setLoading(true);
     const load=async()=>{if(running || document.hidden)return;running=true;const [result,history]=await Promise.all([apiService.getTicketDetail(id),apiService.getTicketReopenRequests(id)]);if(live){if(result.status==='success'&&result.data){setTicket(result.data.ticket);setThreads(result.data.threads);setError('');}else setError(result.message||'Tiket belum dapat dimuat.');if(history.status==='success')setRequests(history.data||[]);setLoading(false);}running=false;};
@@ -34,7 +36,7 @@ export function TicketDetail() {
   },[id,revision]);
   useEffect(()=>{if(isStaff)void apiService.getOperators().then(result=>{if(result.status==='success')setOperators(result.data||[]);});},[isStaff]);
   const refresh=()=>setRevision(value=>value+1);
-  const send=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError('');const result=await apiService.addThreadMessage({ticket_id:id,message,visibility:internal?'internal':'public',idempotency_key:messageKey.current});setBusy(false);if(result.status==='success'){setMessage('');messageKey.current=crypto.randomUUID();success(internal?'Catatan internal disimpan.':'Pesan terkirim.');refresh();}else setError(result.message||'Pesan belum terkirim. Isi pesan tetap tersedia.');};
+  const send=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);setError('');const result=await apiService.addThreadMessage({ticket_id:id,message,visibility:internal?'internal':'public',idempotency_key:messageKey.current});setBusy(false);if(result.status==='success'){setMessage('');messageKey.current=generateUuid();success(internal?'Catatan internal disimpan.':'Pesan terkirim.');refresh();}else setError(result.message||'Pesan belum terkirim. Isi pesan tetap tersedia.');};
   const save=async(event:React.FormEvent)=>{event.preventDefault();if(!ticket)return;setBusy(true);setError('');const result=await apiService.updateTicketStatus({ticket_id:id,version:ticket.version,...(nextStatus?{status:nextStatus as TicketStatus}:{}),...(priority?{priority:priority as TicketPriority}:{}),...(operator?{assigned_operator:operator==='unassigned'?'':operator}:{}),...(unit?{assigned_upt:unit}:{}),...(note?{note}:{})});setBusy(false);if(result.status==='success'){success('Perubahan tiket disimpan.');setNextStatus('');setNote('');setPriority('');setOperator('');setUnit('');refresh();}else{setError(result.message||'Perubahan belum tersimpan.');if(result.code===409){const latest=await apiService.getTicketDetail(id);if(latest.data)setTicket(latest.data.ticket);}}};
   const reopen=async(event:React.FormEvent)=>{event.preventDefault();setBusy(true);const result=await apiService.requestTicketReopen(id,reason);setBusy(false);if(result.status==='success'){setReason('');success('Permohonan buka kembali dikirim.');refresh();}else setError(result.message||'Permohonan belum terkirim.');};
   const review=async(action:'APPROVE'|'REJECT')=>{if(reviewNote.trim().length<10){setError('Catatan keputusan minimal 10 karakter.');return;}setBusy(true);const result=await apiService.reviewTicketReopen(id,action,reviewNote);setBusy(false);if(result.status==='success'){setReviewNote('');success('Keputusan disimpan.');refresh();}else setError(result.message||'Keputusan belum tersimpan.');};

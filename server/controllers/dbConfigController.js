@@ -18,13 +18,13 @@ export async function getDbConfig(req, res) {
     const presets = {
       online: {
         id: 'online',
-        label: 'Mode Online (Cloud Aiven MySQL)',
-        host: 'mysql-1810b125-nugrahaeldi123-5f2b.f.aivencloud.com',
-        port: 21970,
-        user: 'avnadmin',
+        label: 'Mode Online (Vercel Cloud SQLite + Private Blob)',
+        host: 'prismapos-cloud-db.blob.vercel-storage.com',
+        port: 443,
+        user: 'vercel-blob',
         database: 'defaultdb',
         ssl: true,
-        note: 'Klaster cloud MySQL Aiven terenkripsi TLS 1.3 dengan single source of truth online.'
+        note: 'Penyimpanan relasional cloud terenkripsi TLS 1.3 di Vercel Private Blob tanpa kedaluwarsa.'
       },
       offline: {
         id: 'offline',

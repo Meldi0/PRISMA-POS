@@ -1,5 +1,5 @@
-# PANDUAN LENGKAP PENGGUNAAN APLIKASI "POSO" (v2.0)
-## Sistem Helpdesk & Manajemen Pengaduan Terpadu Berbasis Google Workspace
+# PANDUAN LENGKAP PENGGUNAAN APLIKASI "POSO (PRISMA POS)"
+## Sistem Helpdesk & Manajemen Pengaduan Terpadu Berbasis Node.js & MySQL
 
 ---
 
@@ -24,7 +24,7 @@
    - 6.2 Memperbarui Progres Pengerjaan & Menutup Tiket Selesai
 7. [Panduan untuk Administrator (Super Admin)](#7-panduan-untuk-administrator-super-admin)
    - 7.1 Manajemen Staf, Operator, dan Delegasi UPT
-   - 7.2 Konfigurasi Sumber Data Google Drive & Spreadsheet
+   - 7.2 Konfigurasi Basis Data MySQL & Integrasi Layanan
 8. [Tanya Jawab & Tips Praktis (FAQ)](#8-tanya-jawab--tips-praktis-faq)
 
 ---
@@ -43,17 +43,16 @@ Aplikasi ini menggunakan teknologi modern berbasis web yang **100% responsif di 
 
 ---
 
-## 2. AKSES AWAL & MODE PENGOPERASIAN
+## 2. AKSES AWAL & MODE PENGOPERASIAN BASIS DATA
 
-Aplikasi POSO dapat beroperasi dalam dua mode:
+Aplikasi **POSO (PRISMA POS)** menggunakan backend **Node.js / Express REST API** dan mendukung dua mode koneksi basis data **MySQL** secara dinamis (*Dynamic Database Switcher*):
 
-### A. Mode Pengujian Lokal / Offline Mock
-- Aktif secara otomatis saat aplikasi dijalankan secara lokal tanpa konfigurasi backend.
-- Seluruh data tersimpan secara mandiri di penyimpanan peramban (*sessionStorage & localStorage*).
-- Sangat praktis untuk demo, simulasi alur kerja, dan pengujian fitur.
+### A. Mode Lokal / On-Premise (MySQL Lokal / XAMPP / MariaDB / Ubuntu)
+- Backend terhubung ke server MySQL lokal (`127.0.0.1:3306`, `DB_SSL=false`).
+- Cocok untuk pengembangan di laptop, pengujian di jaringan LAN internal kantor, maupun server lokal Ubuntu tanpa perlu koneksi internet ke cloud.
 
-### B. Mode Produksi Terhubung (Aiven for MySQL Live)
-- Frontend terhubung langsung dengan backend Node.js / Express API dan cluster cloud database **Aiven for MySQL** (SSL Mode: REQUIRED).
+### B. Mode Cloud Online (Aiven for MySQL Live)
+- Backend terhubung langsung dengan kluster cloud database **Aiven for MySQL** (`DB_SSL=true`, sertifikat `ca.pem`).
 - Seluruh data tiket, percakapan, pengguna, hak akses RBAC, serta audit log tercatat secara real-time di tabel relasional database `defaultdb`.
 
 ---
@@ -62,30 +61,29 @@ Aplikasi POSO dapat beroperasi dalam dua mode:
 
 Berikut adalah kredensial akun bawaan untuk pengujian:
 
-1. **Administrator Sistem**
+1. **Administrator Sistem (`ADMIN`)**
    - Email: `admin@poso.local`
    - Password: `Admin123!`
-   - Hak Akses: Akses penuh dashboard, manajemen pengguna, dan integrasi Google Sheets.
+   - Hak Akses: Akses penuh dashboard, persetujuan registrasi agen, manajemen pengguna & hak akses granular, audit log, dan konfigurasi basis data MySQL.
 
-2. **Operator Helpdesk**
+2. **Operator Helpdesk (`PETUGAS_UPT`)**
    - Email: `operator@poso.local`
    - Password: `Operator123!`
-   - Hak Akses: Triase tiket, routing UPT, obrolan dua arah, dan SLA monitoring.
+   - Hak Akses: Triase tiket, routing UPT, obrolan dua arah, review Request Reopen, dan SLA monitoring.
 
-3. **Staf UPT TI & Jaringan**
+3. **Staf UPT TI & Jaringan (`PETUGAS_UPT`)**
    - Email: `upt.ti@poso.local`
    - Password: `Poso123!`
    - Hak Akses: Menangani tiket kategori TI, Jaringan, dan Sistem Informasi.
 
-4. **Staf UPT Sarana & Prasarana**
+4. **Staf UPT Sarana & Prasarana (`PETUGAS_UPT`)**
    - Email: `upt.sarpras@poso.local`
    - Password: `Poso123!`
    - Hak Akses: Menangani tiket sarana, fasilitas gedung, dan kelistrikan.
 
-5. **Akun Pelapor (Pengguna Umum)**
-   - Email: `dewi@gmail.com`
-   - Password: `User123!`
-   - Hak Akses: Pengajuan laporan tiket, riwayat pengaduan mandiri, dan obrolan pelapor.
+5. **Staf Cabang / Mitra Agen Pos (`UPT_LUAR`)**
+   - Email: `andi.cabang@poso.local` (`Poso123!`) atau `dewi@gmail.com` (`Poso123!`, verifikasi MFA OTP Email)
+   - Hak Akses: Pengajuan laporan tiket (Regional & Kantor terisi otomatis dari akun), riwayat pengaduan unit kerja, obrolan pelapor, dan pengajuan Request Reopen.
 
 ---
 
@@ -186,9 +184,10 @@ Pada tab **Diskusi**:
    - Mengaktifkan atau menonaktifkan akun staf dengan tombol saklar (*toggle switch*).
    - Mereset kata sandi akun staf jika diperlukan.
 
-### 7.2 Konfigurasi Sumber Data Google Drive & Spreadsheet
-1. Buka menu **[Sumber Data Drive]** di sidebar kiri.
-2. Pantau status integrasi backend Google Apps Script, kuota kapasitas Google Drive, dan latensi sinkronisasi basis data master Google Sheets.
+### 7.2 Konfigurasi Basis Data MySQL & Integrasi Layanan
+1. Buka menu **Pengaturan layanan** di sidebar kiri (`/dashboard?view=settings`).
+2. Pantau status koneksi aktif MySQL (Mode Lokal atau Cloud Aiven), latensi database, jumlah tabel sistem, serta integrasi **Telegram Bot Gateway**.
+3. Gunakan preset **Mode Offline (Localhost MySQL)** atau **Mode Online (Aiven MySQL)**, uji koneksi target, lalu simpan atau jalankan inisialisasi skema sekali klik jika berpindah ke database baru.
 
 ---
 

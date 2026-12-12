@@ -13,6 +13,8 @@ export async function hardenDatabase(db = pool) {
       if (!columns.length) await conn.query(`ALTER TABLE \`${table}\` ADD COLUMN \`${field}\` ${definition}`);
     };
     for (const [field, definition] of Object.entries({
+      phone: 'VARCHAR(30) NULL',
+      nopen: 'VARCHAR(50) NULL',
       password_reset_required: 'TINYINT NOT NULL DEFAULT 0',
       totp_secret: 'TEXT NULL', totp_pending_secret: 'TEXT NULL', totp_pending_until: 'DATETIME NULL',
       totp_last_step: 'BIGINT NOT NULL DEFAULT 0', mfa_backup_codes: 'JSON NULL'

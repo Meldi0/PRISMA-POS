@@ -9,9 +9,9 @@ Dokumen ini berisi panduan teknis operasional untuk konfigurasi lingkungan produ
 
 PRISMA POS dirancang dengan arsitektur **Enterprise Full-Stack Serverless**:
 - **Frontend SPA**: React 18 + Vite dikompilasi menjadi aset statis optimal (`dist/`) dan disajikan melalui jaringan Vercel Global Edge CDN.
-- **Backend REST API**: Node.js + Express 5.x berjalan sebagai **Vercel Serverless Function** via [`api/index.js`](file:///c:/Users/Asus/Documents/POSIND/POSO/api/index.js) yang mengekspor instance aplikasi Express.
-- **Routing & Rewrites**: Seluruh permintaan HTTP ke `/api/*` diarahkan secara otomatis ke serverless function oleh [`vercel.json`](file:///c:/Users/Asus/Documents/POSIND/POSO/vercel.json), sementara rute halaman lainnya diarahkan ke `index.html` (SPA fallback).
-- **Database Master**: Basis data relasional terkelola **Aiven for MySQL 8.0** (`defaultdb`) dengan enkripsi penuh (TLS 1.3 / SSL Mode: REQUIRED) dan connection pooling otomatis.
+- **Backend REST API**: Node.js + Express 5.x berjalan sebagai **Vercel Serverless Function** via [`api/index.js`](./api/index.js) (atau server lokal via [`server/server.js`](./server/server.js)) yang mengekspor instance aplikasi Express.
+- **Routing & Rewrites**: Seluruh permintaan HTTP ke `/api/*` diarahkan secara otomatis ke serverless function oleh [`vercel.json`](./vercel.json), sementara rute halaman lainnya diarahkan ke `index.html` (SPA fallback).
+- **Database Master**: Basis data relasional **MySQL** (*Dual-Mode*: **Aiven for MySQL 8.0** `defaultdb` dengan TLS 1.3 / SSL Mode: REQUIRED untuk produksi cloud, atau **MySQL / MariaDB lokal** `127.0.0.1:3306` dengan `DB_SSL=false` untuk deployment internal/on-premise).
 - **Layanan Notifikasi Email**: Nodemailer terintegrasi dengan relay SMTP (Gmail App Password atau Corporate SMTP Server) untuk pengiriman kode verifikasi OTP dan notifikasi dinas.
 
 ---

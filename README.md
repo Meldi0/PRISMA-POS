@@ -1,9 +1,11 @@
 # PRISMA POS — Pos Resolution & Integrated Service Management Application
 
-> **Sistem Helpdesk & Manajemen Tiket Terpadu Kedinasan PT Pos Indonesia (Persero)**  
-> *Versi 2.7.0 — Dynamic Database Switcher (Online & Offline), Telegram Bot Gateway, MFA OTP Email, Rekap Produktivitas Operator, Otomasi Regional, & Reopen Tiket Release*
+> **Sistem Helpdesk & Manajemen Tiket Terpadu Portal Mitra Agen Pos Indonesia — PT Pos Indonesia (Persero)**  
+> *Arsitektur Node.js + Express + MySQL (Lokal MySQL/MariaDB/XAMPP & Cloud Aiven MySQL), Dynamic Database Switcher, Telegram Bot Gateway, MFA (OTP Email & TOTP), Rekap Produktivitas Operator, Otomasi Regional/Kantor, & Reopen Tiket*
 
-Aplikasi Helpdesk dan Manajemen Tiket Terpadu modern berbasis web yang dirancang khusus untuk lingkungan kerja **PT Pos Indonesia (Persero)**. Menghubungkan Kantor Pos Cabang (KCU/KC/KCP), Kantor Regional, dan Kantor Pusat Pengendalian Operasi dalam satu ekosistem terpadu berdesain elegan **Ocean Cyan Glassmorphism** yang sepenuhnya responsif di semua ukuran perangkat (desktop, tablet, dan smartphone).
+Aplikasi Helpdesk dan Manajemen Tiket Terpadu modern berbasis web yang dirancang khusus untuk lingkungan kerja **PT Pos Indonesia (Persero)**. Menghubungkan Mitra Agen Pos, Kantor Pos Cabang (KCU/KC/KCP), Kantor Regional, dan Kantor Pusat Pengendalian Operasi dalam satu ekosistem terpadu yang sepenuhnya responsif di semua ukuran perangkat (desktop, tablet, dan smartphone).
+
+> **Catatan Migrasi Backend:** Backend aplikasi ini sepenuhnya menggunakan **Node.js + Express 5 + MySQL** pada folder [`server/`](./server). Implementasi lama berbasis Google Apps Script / Google Sheets telah diarsipkan di [`archive/legacy_gas/`](./archive/legacy_gas/) dan tidak lagi digunakan.
 
 ---
 
@@ -66,9 +68,9 @@ Aplikasi Helpdesk dan Manajemen Tiket Terpadu modern berbasis web yang dirancang
 ### 13. Konfigurasi Basis Data Dinamis via Web (Online Cloud & Offline Lokal)
 - **Manajemen Basis Data Terpadu**: Administrator dapat mengonfigurasi dan beralih koneksi database langsung dari Web Dashboard tanpa perlu menyunting file `.env` secara manual atau mematikan proses backend.
 - **Preset 1-Klik**: Tombol preset instan untuk **Mode Online (Cloud Aiven MySQL - SSL ON)** dan **Mode Offline (Localhost:3306 / XAMPP / MariaDB - SSL OFF)**.
-- **Uji Koneksi Target Diagnostik**: Pengujian koneksi sementara (latensi ping, versi MySQL, ketersediaan 14 tabel sistem) sebelum konfigurasi diterapkan.
+- **Uji Koneksi Target Diagnostik**: Pengujian koneksi sementara (latensi ping, versi MySQL, ketersediaan tabel sistem) sebelum konfigurasi diterapkan.
 - **Hot-Swap Connection Pool & Persistensi .env**: Pool koneksi beralih dinamis secara transparan dan otomatis tersimpan ke file `.env` root serta tercatat di `audit_logs`.
-- **Inisialisasi Skema & Data Master Sekali Klik**: Tombol *One-Click Migration Tool* untuk menginisialisasi seluruh tabel dan akun master saat beralih ke database lokal baru yang masih kosong.
+- **Inisialisasi Skema & Data Master Sekali Klik**: Tombol *One-Click Migration Tool* untuk menginisialisasi seluruh tabel dan data master saat beralih ke database lokal baru yang masih kosong.
 
 ---
 
@@ -98,14 +100,16 @@ Salin berkas contoh lingkungan `.env.example` ke `.env`:
 ```bash
 cp .env.example .env
 ```
-Sesuaikan kredensial koneksi Aiven for MySQL, SMTP, dan Telegram Bot Gateway:
+Sesuaikan kredensial koneksi **MySQL Lokal** atau **Cloud Aiven for MySQL**, SMTP, dan Telegram Bot Gateway:
+
+**Contoh Mode Lokal (MySQL / MariaDB / XAMPP / Laragon):**
 ```env
-DB_HOST=your-mysql-host.aivencloud.com
-DB_PORT=21970
-DB_USER=avnadmin
-DB_PASSWORD=YOUR_AIVEN_PASSWORD
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
 DB_NAME=defaultdb
-DB_SSL=true
+DB_SSL=false
 PORT=5001
 JWT_SECRET=your_jwt_secret_key
 
@@ -113,22 +117,31 @@ SMTP_HOST=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=your-account@gmail.com
 SMTP_PASS=your-app-password
-EMAIL_FROM="PRISMA POS Kedinasan" <noreply@posindonesia.co.id>
+EMAIL_FROM="PRISMA POS Helpdesk Agen" <noreply@posindonesia.co.id>
 
 # Telegram Bot Gateway (opsional, jika ingin notifikasi grup Telegram)
-TELEGRAM_BOT_TOKEN=8826254985:AAE8vrvRcCNs4kJlYEF7CLtKzgYpH6xFuF8
-TELEGRAM_CHAT_ID=-5349405519
-TELEGRAM_NOTIF_ENABLED=true
-APP_BASE_URL=http://localhost:5173
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_NOTIF_ENABLED=false
+APP_BASE_URL=http://localhost:3000
 ```
 
-### 3. Uji Koneksi & Migrasi Basis Data
+*(Untuk mode Cloud Aiven for MySQL, ubah `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, serta set `DB_SSL=true` dan `DB_SSL_CA=ca.pem`.)*
+
+### 3. Uji Koneksi & Migrasi Basis Data MySQL
+Pastikan database target (misalnya `defaultdb`) sudah dibuat di MySQL, lalu jalankan:
 ```bash
-# Uji konektivitas database Aiven
+# Uji konektivitas database MySQL
 npm run test:db
 
-# Jalankan migrasi 12 tabel master, matriks izin, dan akun demo resmi
+# Jalankan migrasi 18 tabel relasional, katalog izin RBAC, regions & offices
 npm run migrate
+
+# Pastikan kolom khusus Agen Pos (phone, nopen) tersedia di tabel users
+node server/database/migrate_agen_pos.js
+
+# (Opsional) Isi data demo akun pengguna & contoh tiket untuk pengujian
+node server/database/seed_portfolio.js
 ```
 
 ### 4. Uji Alur Kerja End-to-End (E2E) Otomatis
@@ -141,7 +154,7 @@ node server/database/test_e2e_workflow.js
 ```bash
 npm run dev
 ```
-Akses aplikasi melalui peramban: `http://localhost:3000` (atau port yang ditentukan Vite).
+Akses aplikasi melalui peramban: `http://localhost:3000` (backend API berjalan di `http://127.0.0.1:5001`).
 
 ---
 
@@ -152,11 +165,13 @@ Akses aplikasi melalui peramban: `http://localhost:3000` (atau port yang ditentu
 | **ADMIN** | `admin@poso.local` | `Admin123!` | GLOBAL | Kantor Pusat Pengendalian Operasi |
 | **PETUGAS_UPT** | `operator@poso.local` | `Operator123!` | GLOBAL | Kantor Pusat (Helpdesk Triase) |
 | **PETUGAS_UPT** | `upt.ti@poso.local` | `Poso123!` | GLOBAL | UPT TI & Sistem Informasi Pusat |
+| **PETUGAS_UPT** | `upt.sarpras@poso.local` | `Poso123!` | GLOBAL | UPT Sarana & Prasarana (CGS) |
 | **UPT_LUAR** | `andi.cabang@poso.local` | `Poso123!` | OFFICE | KCU Bandung (Regional 3) |
 | **UPT_LUAR** | `budi.regional3@poso.local` | `Poso123!` | OFFICE | Kantor Regional 3 Jabar & Banten |
+| **UPT_LUAR** | `dewi@gmail.com` | `Poso123!` | OFFICE | KCU Bandung (Verifikasi MFA OTP Email) |
 | **UPT_LUAR (Pending)** | `hendra.pending@poso.local` | `Poso123!` | OFFICE | KC Cimahi (Menunggu Approval) |
 
-*Catatan: Semua akun demo memerlukan MFA OTP saat login. Gunakan kode `123456` sebagai fallback testing jika SMTP tidak tersedia.*
+*Catatan: Akun internal `.local` tanpa TOTP aktif dapat langsung masuk setelah verifikasi kata sandi; akun email eksternal (seperti `dewi@gmail.com`) atau akun yang mengaktifkan Authenticator TOTP akan diminta kode verifikasi MFA 6 digit saat login.*
 
 ---
 
@@ -166,12 +181,14 @@ Untuk informasi lebih mendalam, silakan merujuk pada dokumen-dokumen resmi proye
 
 | Dokumen | Tipe & Deskripsi |
 |---|---|
-| [AKUN_DEMO_LOGIN.txt](file:///c:/Users/Asus/Documents/POSIND/POSO/AKUN_DEMO_LOGIN.txt) | Kredensial akun demo, aturan resolusi tiket, dan catatan isolasi data |
-| [POSO_BRD.md](file:///c:/Users/Asus/Documents/POSIND/POSO/POSO_BRD.md) | Business Requirements Document & analisis nilai bisnis sistem kedinasan |
-| [POSO_PRD.md](file:///c:/Users/Asus/Documents/POSIND/POSO/POSO_PRD.md) | Product Requirements Document, spesifikasi 12 tabel database, & katalog API |
-| [DEPLOYMENT.md](file:///c:/Users/Asus/Documents/POSIND/POSO/DEPLOYMENT.md) | Panduan deployment serverless Vercel, Aiven MySQL, & konfigurasi produksi |
-| [PANDUAN_PENGGUNAAN.md](file:///c:/Users/Asus/Documents/POSIND/POSO/PANDUAN_PENGGUNAAN.md) | Panduan operasional workstation helpdesk untuk masing-masing peran pengguna |
-| [CATATAN_PERUBAHAN_FITUR.md](./CATATAN_PERUBAHAN_FITUR.md) | Catatan rilis v2.7.0: Dynamic Database Switcher (Online/Offline), Telegram Bot Gateway, MFA OTP, rekap produktivitas, otomasi regional, reopen tiket |
+| [backend/PANDUAN_SETUP_BACKEND.md](./backend/PANDUAN_SETUP_BACKEND.md) | Panduan lengkap setup Node.js + Express + MySQL (Lokal & Aiven) |
+| [backend/README.md](./backend/README.md) | Ringkasan arsitektur backend `server/` & perintah cepat MySQL |
+| [AKUN_DEMO_LOGIN.txt](./AKUN_DEMO_LOGIN.txt) | Kredensial akun demo, aturan resolusi tiket, dan catatan isolasi data |
+| [POSO_BRD.md](./POSO_BRD.md) | Business Requirements Document & analisis nilai bisnis sistem |
+| [POSO_PRD.md](./POSO_PRD.md) | Product Requirements Document, spesifikasi skema MySQL, & katalog API |
+| [DEPLOYMENT.md](./DEPLOYMENT.md) | Panduan deployment serverless Vercel, Aiven MySQL, & server lokal |
+| [PANDUAN_PENGGUNAAN.md](./PANDUAN_PENGGUNAAN.md) | Panduan operasional workstation helpdesk untuk masing-masing peran pengguna |
+| [CATATAN_PERUBAHAN_FITUR.md](./CATATAN_PERUBAHAN_FITUR.md) | Catatan rilis fitur: Dynamic Database Switcher (Online/Offline), Telegram Bot Gateway, MFA, rekap produktivitas, otomasi regional, reopen tiket |
 
 ---
 

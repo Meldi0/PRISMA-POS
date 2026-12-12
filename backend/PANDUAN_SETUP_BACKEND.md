@@ -1,210 +1,202 @@
-# PANDUAN LENGKAP SETTING & DEPLOYMENT BACKEND "POSO"
-## Google Apps Script + Google Sheets REST API Serverless
+# PANDUAN LENGKAP SETTING & DEPLOYMENT BACKEND "POSO (PRISMA POS)"
+## Node.js + Express REST API + Database Relasional MySQL
 
-Panduan ini berisi langkah-langkah praktis untuk memasang, mengonfigurasi, dan mendeploy backend aplikasi **POSO** menggunakan **Google Apps Script** dan **Google Sheets** sebagai database.
+Panduan ini berisi langkah-langkah praktis untuk memasang, mengonfigurasi, melakukan migrasi database, dan menjalankan backend aplikasi **POSO (PRISMA POS)** menggunakan **Node.js, Express 5, dan MySQL** (*mendukung mode **MySQL Lokal / XAMPP / MariaDB / Ubuntu** maupun **Cloud Aiven for MySQL***).
+
+> **Catatan Migrasi:** Backend lama berbasis Google Apps Script & Google Sheets sudah tidak digunakan lagi dan diarsipkan di [`archive/legacy_gas/`](../archive/legacy_gas/). Seluruh penyimpanan data kini menggunakan MySQL relasional.
 
 ---
 
 ## DAFTAR ISI
 1. [Prasyarat](#1-prasyarat)
-2. [Langkah 1: Membuat Google Spreadsheet Database](#2-langkah-1-membuat-google-spreadsheet-database)
-3. [Langkah 2: Membuka Google Apps Script Editor](#3-langkah-2-membuka-google-apps-script-editor)
-4. [Langkah 3: Memasukkan Kode Backend (Code.gs & appsscript.json)](#4-langkah-3-memasukkan-kode-backend-codegs--appsscriptjson)
-5. [Langkah 4: Menjalankan Inisialisasi Database Otomatis](#5-langkah-4-menjalankan-inisialisasi-database-otomatis)
-6. [Langkah 5: Deploy Backend sebagai Web App](#6-langkah-5-deploy-backend-sebagai-web-app)
-7. [Langkah 6: Menghubungkan Backend ke Frontend POSO](#7-langkah-6-menghubungkan-backend-ke-frontend-poso)
-8. [Langkah 7: Memasang Trigger Email-to-Ticket (Opsional)](#8-langkah-7-memasang-trigger-email-to-ticket-opsional)
-9. [Daftar Akun Default (Seed Users)](#9-daftar-akun-default-seed-users)
-10. [Troubleshooting & Kendala Umum](#10-troubleshooting--kendala-umum)
+2. [Langkah 1: Menyiapkan Database MySQL (Lokal atau Cloud)](#2-langkah-1-menyiapkan-database-mysql-lokal-atau-cloud)
+3. [Langkah 2: Mengatur Variabel Lingkungan (`.env`)](#3-langkah-2-mengatur-variabel-lingkungan-env)
+4. [Langkah 3: Instalasi Dependensi & Uji Koneksi Database](#4-langkah-3-instalasi-dependensi--uji-koneksi-database)
+5. [Langkah 4: Migrasi Skema & Seeding Data Demo](#5-langkah-4-migrasi-skema--seeding-data-demo)
+6. [Langkah 5: Menjalankan Server Backend & Aplikasi](#6-langkah-5-menjalankan-server-backend--aplikasi)
+7. [Langkah 6: Berpindah Mode Database via Web Admin](#7-langkah-6-berpindah-mode-database-via-web-admin)
+8. [Daftar Akun Default (Demo & Pengujian)](#8-daftar-akun-default-demo--pengujian)
+9. [Troubleshooting & Kendala Umum](#9-troubleshooting--kendala-umum)
 
 ---
 
 ## 1. PRASYARAT
-- Akun Google (Gmail biasa atau akun Google Workspace institusi).
-- Peramban web modern (Google Chrome, Edge, Firefox, dll).
-- Waktu instalasi: ± **5–10 menit**.
+- **Node.js** versi `18.x` atau `20.x` LTS (disertai `npm`).
+- **Database MySQL** (pilih salah satu):
+  - **Mode Lokal / On-Premise:** MySQL `5.7+` / `8.0+` atau MariaDB `10.3+` (misalnya **XAMPP**, **Laragon**, atau **MySQL Server di Ubuntu**).
+  - **Mode Cloud:** Kluster **Aiven for MySQL** (lengkap dengan sertifikat CA `ca.pem` untuk koneksi SSL/TLS).
 
 ---
 
-## 2. LANGKAH 1: MEMBUAT GOOGLE SPREADSHEET DATABASE
+## 2. LANGKAH 1: MENYIAPKAN DATABASE MYSQL (LOKAL ATAU CLOUD)
 
-1. Buka browser dan akses tautan cepat: **[https://sheets.new](https://sheets.new)**.
-2. Beri nama file Spreadsheet di sudut kiri atas: **`POSO Master Database`**.
-3. Perhatikan URL di address bar browser Anda. Salin **Spreadsheet ID**:
+### Opsi A: Menggunakan MySQL Lokal (XAMPP / Laragon / Ubuntu Server)
+1. Nyalakan layanan **MySQL** (pada XAMPP Control Panel, klik **Start** pada modul `MySQL`).
+2. Buka **phpMyAdmin** (`http://localhost/phpmyadmin/`) atau terminal MySQL, lalu buat database kosong bernama `defaultdb` (atau nama lain sesuai preferensi Anda):
+   ```sql
+   CREATE DATABASE IF NOT EXISTS defaultdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
    ```
-   https://docs.google.com/spreadsheets/d/1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms/edit
-                                          ▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲
-                                                       (Spreadsheet ID)
-   ```
-   *Simpan ID ini untuk keperluan verifikasi atau Data Source Switcher.*
+3. Catat parameter koneksi lokal:
+   - Host: `127.0.0.1`
+   - Port: `3306`
+   - User: `root` (atau user MySQL yang Anda buat)
+   - Password: *(kosong pada default XAMPP)*
+   - SSL: `false`
+
+### Opsi B: Menggunakan Cloud Aiven for MySQL
+1. Buat atau buka layanan **MySQL** di [Aiven Console](https://console.aiven.io/).
+2. Salin **Host**, **Port** (umumnya bukan `3306`, misal `21970`), **User** (`avnadmin`), **Password**, dan **Database** (`defaultdb`).
+3. Unduh **CA Certificate** (`ca.pem`) dari Aiven Console dan simpan di folder root proyek `POSO/ca.pem`.
 
 ---
 
-## 3. LANGKAH 2: MEMBUKA GOOGLE APPS SCRIPT EDITOR
+## 3. LANGKAH 2: MENGATUR VARIABEL LINGKUNGAN (`.env`)
 
-1. Pada menu navigasi atas Google Spreadsheet, klik:
-   **Ekstensi (Extensions)** ➔ **Apps Script**.
-2. Sebuah tab baru akan terbuka berisi editor kode Apps Script.
-3. Di sudut kiri atas editor, klik teks *"Untitled project"* dan ubah namanya menjadi: **`POSO Backend API`**.
+Salin file contoh `.env.example` menjadi `.env` di folder root `POSO/`:
 
----
+```bash
+cp .env.example .env
+```
 
-## 4. LANGKAH 3: MEMASUKKAN KODE BACKEND (Code.gs & appsscript.json)
+### Contoh Konfigurasi `.env` untuk MySQL Lokal (XAMPP / MariaDB):
+```env
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=defaultdb
+DB_SSL=false
 
-### A. Salin File `Code.gs`
-1. Di panel editor file `Code.gs`, hapus seluruh kode bawaan yang ada.
-2. Buka berkas lokal [backend/Code.gs](file:///c:/Users/Asus/Documents/POSIND/POSO/backend/Code.gs), salin seluruh kodenya, lalu tempel (*paste*) ke editor Apps Script.
-3. Klik tombol **Simpan (Ikon Disket)** atau tekan `Ctrl + S`.
+PORT=5001
+JWT_SECRET=ganti_dengan_kunci_rahasia_jwt_yang_panjang_dan_aman
 
-### B. Atur File Manifes `appsscript.json`
-1. Di bilah menu paling kiri Apps Script, klik ikon gerigi **Project Settings (Setelan Proyek)**.
-2. Beri centang pada kotak: **"Tampilkan file manifes 'appsscript.json' di editor"** (*Show 'appsscript.json' manifest file in editor*).
-3. Kembali ke menu **Editor (Ikon `<>` di bilah kiri)**. File `appsscript.json` kini akan muncul di daftar file.
-4. Buka file `appsscript.json` di editor Apps Script, ganti seluruh isinya dengan isi dari file lokal [backend/appsscript.json](file:///c:/Users/Asus/Documents/POSIND/POSO/backend/appsscript.json):
-   ```json
-   {
-     "timeZone": "Asia/Jakarta",
-     "dependencies": {
-       "enabledAdvancedServices": [
-         {
-           "userSymbol": "Drive",
-           "serviceId": "drive",
-           "version": "v2"
-         },
-         {
-           "userSymbol": "Sheets",
-           "serviceId": "sheets",
-           "version": "v4"
-         }
-       ]
-     },
-     "exceptionLogging": "STACKDRIVER",
-     "runtimeVersion": "V8",
-     "webapp": {
-       "executeAs": "USER_DEPLOYING",
-       "access": "ANYONE_ANONYMOUS"
-     },
-     "oauthScopes": [
-       "https://www.googleapis.com/auth/spreadsheets",
-       "https://www.googleapis.com/auth/drive",
-       "https://www.googleapis.com/auth/gmail.modify",
-       "https://www.googleapis.com/auth/script.scriptapp",
-       "https://www.googleapis.com/auth/script.storage"
-     ]
-   }
-   ```
-5. Klik tombol **Simpan (Ikon Disket)** atau `Ctrl + S`.
+# SMTP Mailer (Opsional: untuk pengiriman kode OTP MFA via Email)
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=email-anda@gmail.com
+SMTP_PASS=app-password-16-karakter
+EMAIL_FROM="PRISMA POS Helpdesk Agen" <email-anda@gmail.com>
+
+# Telegram Bot Gateway (Opsional: notifikasi grup helpdesk)
+TELEGRAM_BOT_TOKEN=
+TELEGRAM_CHAT_ID=
+TELEGRAM_NOTIF_ENABLED=false
+APP_BASE_URL=http://localhost:3000
+```
+
+### Contoh Penyesuaian `.env` untuk Cloud Aiven for MySQL:
+```env
+DB_HOST=your-mysql-host.aivencloud.com
+DB_PORT=21970
+DB_USER=avnadmin
+DB_PASSWORD=YOUR_AIVEN_PASSWORD
+DB_NAME=defaultdb
+DB_SSL=true
+DB_SSL_CA=ca.pem
+```
 
 ---
 
-## 5. LANGKAH 4: MENJALANKAN INISIALISASI DATABASE OTOMATIS
+## 4. LANGKAH 3: INSTALASI DEPENDENSI & UJI KONEKSI DATABASE
 
-Langkah ini akan secara otomatis membuat 5 lembar kerja (sheets), struktur kolom header, serta akun Super Admin bawaan:
+Dari direktori root proyek (`POSO/`), jalankan:
 
-1. Di toolbar bagian atas Apps Script, temukan menu dropdown pilihan fungsi (di samping tombol *Debug* dan *Jalankan*).
-2. Pilih fungsi: **`setupInitialDatabase`**.
-   ```
-   [ Debug ]  [ setupInitialDatabase ▼ ]  [ ▶ Jalankan / Run ]
-   ```
-3. Klik tombol **Jalankan (Run)**.
-4. **Memberikan Izin Akses Akun Google (Otorisasi):**
-   - Jendela popup *"Authorization Required"* akan muncul ➔ Klik **Tinjau Izin (Review Permissions)**.
-   - Pilih akun Google yang sedang Anda gunakan.
-   - Jika muncul layar peringatan *"Google hasn't verified this app"*, klik tautan **Advanced (Lanjutan)** di bagian bawah ➔ Klik **Go to POSO Backend API (unsafe)**.
-   - Gulir ke bawah lalu klik tombol **Izinkan (Allow)**.
-5. Tunggu 3–5 detik sampai muncul pesan pada Execution Log:
-   `"Inisialisasi POSO Database Berhasil! Default Admin: admin@poso.local / Admin123!"`
-6. **Periksa Google Spreadsheet Anda:**
-   Anda akan melihat lembar sheet berikut telah terbuat otomatis dengan rapi:
-   - **`Tickets`**: Data seluruh tiket keluhan/permintaan.
-   - **`Users`**: Data akun pengguna & hash password SHA-256.
-   - **`Ticket_Threads`**: Percakapan balasan publik & catatan internal privat.
-   - **`Audit_Log`**: Jejak rekaman seluruh aktivitas sensitif sistem.
-   - **`System_Config`**: Konfigurasi sistem dinamis via `PropertiesService`.
+```bash
+# 1. Pasang seluruh package backend & frontend
+npm install
+
+# 2. Uji koneksi ke server MySQL
+npm run test:db
+```
+
+Jika berhasil, terminal akan menampilkan:
+```text
+Status      : Terhubung (CONNECTED)
+Query 1+2   : 3 (Expected: 3)
+Database    : defaultdb (Expected: defaultdb)
+```
 
 ---
 
-## 6. LANGKAH 5: DEPLOY BACKEND SEBAGAI WEB APP
+## 5. LANGKAH 4: MIGRASI SKEMA & SEEDING DATA DEMO
 
-Agar frontend React dapat berkomunikasi dengan backend Apps Script:
+Jalankan skrip migrasi untuk membuat seluruh 18 tabel relasional (berdasarkan `schema.sql` dan `server/database/harden.js`) beserta data master organisasi & hak akses:
 
-1. Di sudut kanan atas editor Apps Script, klik tombol biru **Terapkan (Deploy)** ➔ Pilih **Penerapan baru (New deployment)**.
-2. Di jendela yang muncul, klik ikon gerigi di sebelah kiri teks *Pilih jenis (Select type)* ➔ Pilih **Aplikasi web (Web app)**.
-3. Masukkan konfigurasi berikut:
-   - **Deskripsi (Description):** `POSO Production API v1`
-   - **Jalankan sebagai (Execute as):** `Saya (email Anda)`
-   - **Yang memiliki akses (Who has access):** `Siapa saja (Anyone)`  
-     *(PENTING: Wajib memilih 'Siapa saja' agar request REST API dari frontend tidak terblokir otentikasi login Google pihak ketiga)*.
-4. Klik tombol **Terapkan (Deploy)**.
-5. Salin teks **URL Aplikasi Web** yang ditampilkan:
-   ```
-   https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/exec
-   ```
+```bash
+# 1. Buat skema tabel, indeks keamanan, regions, offices, roles, & permissions
+npm run migrate
 
----
+# 2. Pastikan kolom phone & nopen untuk Portal Agen Pos tersedia di tabel users
+node server/database/migrate_agen_pos.js
 
-## 7. LANGKAH 6: MENGHUBUNGKAN BACKEND KE FRONTEND POSO
+# 3. (Opsional) Isi data demo akun pengguna, tiket contoh, & percakapan awal
+node server/database/seed_portfolio.js
+```
 
-Ada 2 cara menghubungkan URL tersebut ke aplikasi frontend POSO:
-
-### Cara 1: Langsung dari Menu Pengaturan UI (Paling Direkomendasikan)
-1. Buka aplikasi web POSO di browser Anda (misalnya `http://localhost:3000`).
-2. Masuk ke aplikasi, lalu klik menu **Pengaturan** di sidebar kiri.
-3. Pada kolom **URL Google Apps Script Web App**, tempelkan URL `/exec` yang sudah disalin di Langkah 5.
-4. Klik tombol **Simpan**, lalu klik tombol **Tes Ping** (indikator akan menampilkan pesan sukses hijau).
-5. Klik tombol **Aktifkan Mode Live GAS**.
-
-### Cara 2: Melalui File Konfigurasi `.env`
-1. Buka folder proyek lokal `POSO`.
-2. Buat atau edit file bernama `.env` di root direktori:
-   ```env
-   VITE_GAS_API_URL=https://script.google.com/macros/s/AKfycbxxxxxxxx/exec
-   ```
-3. Restart development server dengan `npm run dev`.
+> **Catatan:** File SQL mentah juga tersedia di [`schema.sql`](../schema.sql) dan [`database/poso_helpdesk.sql`](../database/poso_helpdesk.sql), namun menjalankan `npm run migrate` sangat disarankan karena otomatis menyinkronkan indeks keamanan (`harden.js`) dan katalog RBAC terbaru.
 
 ---
 
-## 8. LANGKAH 7: MEMASANG TRIGGER EMAIL-TO-TICKET (OPSIONAL)
+## 6. LANGKAH 5: MENJALANKAN SERVER BACKEND & APLIKASI
 
-Untuk mengaktifkan fitur penerimaan tiket otomatis dari inbox Gmail institusi:
+```bash
+# Menjalankan Backend API saja (http://127.0.0.1:5001)
+npm run server
 
-1. Di bilah menu sebelah kiri Apps Script, klik ikon jam (**Pemicu / Triggers**).
-2. Klik tombol biru **+ Tambahkan Pemicu (+ Add Trigger)** di pojok kanan bawah.
-3. Konfigurasikan setelan pemicu:
-   - **Pilih fungsi yang akan dijalankan:** `emailToTicketTrigger`
-   - **Pilih deployment yang akan dijalankan:** `Head`
-   - **Pilih sumber acara (Event source):** `Berdasarkan waktu (Time-driven)`
-   - **Pilih jenis pemicu berbasis waktu:** `Pengatur waktu menit (Minutes timer)`
-   - **Pilih interval menit:** `Setiap 5 menit` atau `Setiap 10 menit`
-4. Klik **Simpan (Save)**.
+# ATAU menjalankan Backend + Frontend Vite sekaligus (disarankan untuk development)
+npm run dev
+```
 
-*Hasil:* Setiap kali ada email baru masuk ke inbox akun Google ini, sistem akan otomatis menjadikannya tiket baru di POSO dan menandai email tersebut dengan label `POSO_PROCESSED`.
-
----
-
-## 9. DAFTAR AKUN DEFAULT (SEED USERS)
-
-Setelah menjalankan `setupInitialDatabase()`, akun-akun default berikut siap langsung digunakan untuk login:
-
-| Peran (Role) | Alamat Email | Password Bawaan | Deskripsi Akses |
-|---|---|---|---|
-| **Super Admin** | `admin@poso.local` | `Admin123!` | Akses penuh seluruh sistem, ubah role siapa pun, ganti data source |
-| **Operator** | `operator@poso.local` | `Operator123!` | Helpdesk Lead, triase antrean, routing tiket ke UPT, catatan internal |
-| **Pengguna UPT** | `upt.ti@poso.local` | `Upt123!` | Petugas teknis unit UPT TI & Jaringan |
-
-> **Tips Keamanan:** Setelah sistem siap dipakai di produksi, Anda dapat mengganti password atau menonaktifkan akun demo ini melalui panel **Pengguna & Role** milik Super Admin.
+Verifikasi kesehatan API backend dengan membuka endpoint berikut di browser atau terminal:
+- Root server: `http://127.0.0.1:5001/`
+- Health check + latensi MySQL: `http://127.0.0.1:5001/api/health`
+- Status SMTP email: `http://127.0.0.1:5001/api/smtp-status`
+- Frontend aplikasi (dengan proxy `/api` otomatis ke port `5001`): `http://localhost:3000`
 
 ---
 
-## 10. TROUBLESHOOTING & KENDALA UMUM
+## 7. LANGKAH 6: BERPINDAH MODE DATABASE VIA WEB ADMIN
 
-### Q1: Muncul error `CORS error` atau `NetworkError when attempting to fetch resource`
-- **Penyebab:** Pada setelan Deployment Web App, opsi *Who has access* belum diatur ke *Anyone*.
-- **Solusi:** Buka editor Apps Script > Klik **Deploy** > **Manage deployments** > Edit deployment aktif > Ubah *Who has access* menjadi **Anyone (Siapa saja)** > Klik **Deploy**.
+POSO (PRISMA POS) memiliki fitur **Dynamic Database Switcher** tanpa perlu restart server:
+1. Masuk sebagai **Administrator** (`admin@poso.local`).
+2. Buka menu **Pengaturan layanan** di sidebar kiri (`/dashboard?view=settings`).
+3. Pilih preset **Mode Offline (MySQL Lokal / XAMPP)** atau **Mode Online (Aiven MySQL)**.
+4. Klik **Uji Koneksi Target** untuk memeriksa latensi & ketersediaan tabel, lalu simpan konfigurasi (otomatis diperbarui ke `.env` dan tercatat di `audit_logs`).
+5. Jika target database masih kosong, klik tombol **Inisialisasi Skema & Akun** untuk menjalankan migrasi langsung dari antarmuka web.
 
-### Q2: Perubahan pada `Code.gs` tidak langsung terlihat di API Web App
-- **Penyebab:** Google Apps Script memerlukan versi deployment baru setiap kali ada perubahan kode.
-- **Solusi:** Klik **Deploy** > **Manage deployments** > Klik ikon pensil (Edit) pada deployment aktif > Pada dropdown *Version*, pilih **New version** > Klik **Deploy**.
+---
 
-### Q3: Bagaimana cara Admin berpindah ke Google Spreadsheet lain di kemudian hari?
-- Tidak perlu mengubah kode backend! Buka aplikasi web POSO > Masuk sebagai Admin > Menu **Sumber Data (Drive)** > Masukkan ID Spreadsheet baru > Klik **Tes Koneksi** > Klik **Jadikan Sumber Data Aktif**.
+## 8. DAFTAR AKUN DEFAULT (DEMO & PENGUJIAN)
+
+Setelah menjalankan `seed_portfolio.js`, akun berikut tersedia untuk login (lihat detail lengkap di [`AKUN_DEMO_LOGIN.txt`](../AKUN_DEMO_LOGIN.txt)):
+
+| Peran (Role) | Alamat Email | Kata Sandi | Cakupan (*Scope*) | Keterangan |
+|---|---|---|---|---|
+| **ADMIN** | `admin@poso.local` | `Admin123!` | GLOBAL | Super Administrator (Pusat) |
+| **PETUGAS_UPT** | `operator@poso.local` | `Operator123!` | GLOBAL | Petugas Helpdesk & Triase |
+| **PETUGAS_UPT** | `upt.ti@poso.local` | `Poso123!` | GLOBAL | UPT TI & Sistem Informasi |
+| **PETUGAS_UPT** | `upt.sarpras@poso.local` | `Poso123!` | GLOBAL | UPT Sarana & Prasarana |
+| **UPT_LUAR** | `andi.cabang@poso.local` | `Poso123!` | OFFICE | Staf Operasional KCU Bandung |
+| **UPT_LUAR** | `budi.regional3@poso.local` | `Poso123!` | OFFICE | Supervisor Regional 3 |
+| **UPT_LUAR** | `dewi@gmail.com` | `Poso123!` | OFFICE | Pelapor / Mitra Eksternal (MFA OTP Email) |
+| **UPT_LUAR (Pending)** | `hendra.pending@poso.local` | `Poso123!` | OFFICE | Menunggu persetujuan Admin |
+
+---
+
+## 9. TROUBLESHOOTING & KENDALA UMUM
+
+### Q1: Error `ECONNREFUSED 127.0.0.1:3306` saat menjalankan `npm run test:db`
+- **Penyebab:** Layanan MySQL lokal (XAMPP / Laragon / service MySQL) belum berjalan, atau port MySQL berbeda.
+- **Solusi:** Pastikan MySQL aktif pada port `3306` dan cocokkan `DB_HOST` serta `DB_PORT` di `.env`.
+
+### Q2: Error `ER_BAD_DB_ERROR: Unknown database 'defaultdb'`
+- **Penyebab:** Database target (`defaultdb` atau nama di `DB_NAME`) belum dibuat di server MySQL lokal.
+- **Solusi:** Buat database terlebih dahulu lewat phpMyAdmin atau perintah `CREATE DATABASE defaultdb;`, lalu jalankan `npm run migrate`.
+
+### Q3: Frontend menampilkan error `503 Backend API PRISMA POS (port 5001) tidak merespons`
+- **Penyebab:** Server frontend Vite (`localhost:3000`) berjalan tanpa server backend (`127.0.0.1:5001`).
+- **Solusi:** Jalankan `npm run dev` (menjalankan backend dan frontend sekaligus) atau jalankan `npm run server` di terminal terpisah.
+
+### Q4: Koneksi ke Aiven MySQL gagal dengan error sertifikat / handshake SSL
+- **Penyebab:** `DB_SSL` belum bernilai `true` atau file `ca.pem` tidak ditemukan.
+- **Solusi:** Pastikan `DB_SSL=true` di `.env` dan file `ca.pem` berada di root folder `POSO/` (atau atur path di `DB_SSL_CA`).

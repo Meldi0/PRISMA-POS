@@ -7,6 +7,7 @@ import { TicketPriority } from '../../types';
 import { AppShell } from '../../components/app/AppShell';
 import { ErrorNotice, Field, Priority } from '../../components/app/Primitives';
 import { CASCADING_DEPARTMENTS } from '../../config/services';
+import { generateUuid } from '../../utils/browser';
 export { CASCADING_DEPARTMENTS } from '../../config/services';
 
 type Attachment = { name: string; size: string; type: string; dataUrl: string; bytes: number };
@@ -19,7 +20,7 @@ export const PublicTicketForm: React.FC = () => {
   const [step,setStep]=useState(0); const [attachments,setAttachments]=useState<Attachment[]>([]);
   const [error,setError]=useState(''); const [busy,setBusy]=useState(false); const [reading,setReading]=useState(false);
   const [created,setCreated]=useState('');
-  const requestKey=useRef(crypto.randomUUID());
+  const requestKey=useRef(generateUuid());
   const heading=useRef<HTMLHeadingElement>(null);
   const group = CASCADING_DEPARTMENTS.find(item=>item.id===form.department) || CASCADING_DEPARTMENTS[0];
   const home = isStaff ? '/dashboard' : '/my-tickets';

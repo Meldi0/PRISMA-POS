@@ -213,12 +213,38 @@ export async function getDbStatus(req, res) {
       connection.release();
     }
 
+    const latency = Date.now() - start;
+
+    if (pool.isSqliteCloud) {
+      const isCloudBlob = Boolean(pool.hasBlobStorage);
+      return res.status(200).json({
+        status: 'success',
+        data: {
+          database_engine: isCloudBlob ? 'Vercel Cloud SQLite + Private Blob' : 'Embedded SQLite Engine (Lokal)',
+          mode: isCloudBlob ? 'online' : 'offline',
+          is_local: !isCloudBlob,
+          is_online: isCloudBlob,
+          host: isCloudBlob ? 'prismapos-cloud-db.blob.vercel-storage.com' : 'local-sqlite (.data)',
+          port: isCloudBlob ? 443 : 0,
+          database_name: dbName,
+          ssl_mode: isCloudBlob ? 'REQUIRED' : 'DISABLED',
+          ssl_active: isCloudBlob,
+          latency_ms: latency,
+          mysql_version: version,
+          table_counts: tableCounts,
+          connection_pool: {
+            connection_limit: 1,
+            status: 'HEALTHY'
+          }
+        }
+      });
+    }
+
     const host = process.env.DB_HOST || 'localhost';
     const isAiven = host.includes('aivencloud.com');
     const isLocal = host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0';
     const isSsl = process.env.DB_SSL === 'true' || process.env.DB_SSL === 'REQUIRED' || isAiven;
     const engineName = isAiven ? 'Aiven for MySQL (Cloud)' : (isLocal ? 'MySQL Localhost (Offline)' : 'MySQL Server');
-    const latency = Date.now() - start;
 
     return res.status(200).json({
       status: 'success',
